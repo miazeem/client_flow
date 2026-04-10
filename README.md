@@ -1,58 +1,101 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ClientFlow
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+ClientFlow is a multi-tenant Laravel application for freelancing agencies. It is designed to manage workspaces, clients, projects, tasks, time tracking, invoices, and subscriptions with strict tenant isolation.
 
-## About Laravel
+## Stack
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Laravel 13.4
+- PHP 8.4
+- PostgreSQL in production
+- SQLite for tests only
+- Livewire 3 and Volt 1
+- Breeze 2
+- Tailwind CSS 3
+- Pest 4
+- Laravel Boost for agentic development
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Current Domain Model
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+The workspace foundation is in place and uses UUID primary keys everywhere.
 
-## Learning Laravel
+- `users` is the auth anchor and uses UUIDs.
+- `workspaces` owns the tenant boundary.
+- `workspace_members` tracks membership, role, and invite state.
+- `workspace_invitations` stores invite tokens and acceptance metadata.
+- `clients` belong to a workspace.
+- `projects` belong to a workspace and client.
+- `tasks` belong to a workspace and project.
+- `time_entries` belong to a workspace, project, task, and user.
+- `subscriptions` belong to a workspace and client.
+- `invoices` belong to a workspace, client, optional project, and optional subscription.
+- `invoice_items` belong to a workspace and invoice.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Required Rules For Agents
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- Use UUID primary keys for all new domain tables and models.
+- Keep every tenant-scoped record linked to `workspace_id`.
+- Do not add a repository layer by default.
+- Prefer small action or service classes only when complexity justifies them.
+- Keep code PostgreSQL-safe even if tests run on SQLite.
+- Do not let records leak across workspaces in queries or policies.
+- Use Pest for all tests.
+- Never refresh or drop the main `.env` database during tests.
+- Use a separate SQLite database for tests.
+- Follow existing project patterns before introducing a new one.
+- Prefer component-first Blade and Livewire-first interactions where needed.
+- Use Tailwind classes consistently and extract repeated stacks when they repeat.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+## Workspace Defaults
 
-## Agentic Development
+- Workspace slug is globally unique.
+- `workspaces.owner_id` stays on the workspace table.
+- `workspace_members` also includes an explicit `owner` role.
+- Billing-ready workspace fields are present from the start.
+- Test login user is seeded automatically by `DatabaseSeeder` through `TestUserSeeder`.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Common Commands
 
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan migrate:fresh --seed
+php artisan test --compact
+php artisan test --compact tests/Feature/WorkspaceTenancyTest.php
+php artisan test --compact tests/Feature/WorkspaceDomainSchemaTest.php
+vendor/bin/pint --dirty --format agent
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+## Testing Notes
 
-## Contributing
+- Use focused feature tests for schema and tenant behavior.
+- Assert workspace isolation explicitly.
+- Refresh models in tests before checking database defaults.
+- Prefer `assertModelExists()` and explicit relationship assertions.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+## Implementation Notes
 
-## Code of Conduct
+- The seeded login user is `test@example.com` with password `password`.
+- Fresh database rebuilds should still leave that login available.
+- Migration order matters because invoices reference subscriptions and workspace-scoped foreign keys depend on earlier tables.
+- The workspace foundation is the base for future client, billing, and task features.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Agent Workflow
 
-## Security Vulnerabilities
+- Read the current files before editing because the workspace may already contain user or formatter changes.
+- Use Laravel Boost documentation before changing framework behavior.
+- Keep changes minimal, validated, and aligned with the existing UUID and tenant rules.
+- After editing PHP files, run Pint and the smallest useful test set.
+- After schema changes, run `php artisan migrate:fresh --seed` when feasible.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+## Docs Map
 
-## License
+Use this README as the single source of truth. Read it first, then open a topic file only when you need implementation detail.
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- [docs/agent-workflow.md](docs/agent-workflow.md) for agent behavior, tool order, and validation rules.
+- [docs/architecture.md](docs/architecture.md) for layering, boundaries, and tenant-safe backend structure.
+- [docs/domain-model.md](docs/domain-model.md) for workspaces, clients, projects, tasks, billing, and tenancy relationships.
+- [docs/database.md](docs/database.md) for UUID schema rules, foreign keys, indexes, and migration order.
+- [docs/er-diagram.md](docs/er-diagram.md) for the current entity relationship diagram.
+- [docs/dataflow.md](docs/dataflow.md) for request lifecycle and domain dataflow references.
+- [docs/policies.md](docs/policies.md) for role permissions and authorization enforcement by entity.
+- [docs/testing.md](docs/testing.md) for Pest rules, SQLite test setup, and freshness checks.
+- [docs/ui-and-styling.md](docs/ui-and-styling.md) for Blade, Livewire, Tailwind, and layout conventions.
+- [docs/roadmap.md](docs/roadmap.md) for the phased implementation plan.
